@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Edit Kanji - {{ kanji.kanji }} | Kanjai Admin</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; background: #f5f5f5; }
+        .container { max-width: 1000px; margin: 0 auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        h1 { color: #333; border-bottom: 2px solid #007acc; padding-bottom: 10px; }
+        .breadcrumb { margin-bottom: 20px; }
+        .breadcrumb a { color: #007acc; text-decoration: none; }
+        .breadcrumb a:hover { text-decoration: underline; }
+        .breadcrumb span { color: #666; margin: 0 8px; }
+        .kanji-display { font-size: 48px; font-weight: bold; color: #333; text-align: center; margin: 20px 0; }
+        .form-section { margin: 30px 0; }
+        .form-section h3 { color: #555; border-bottom: 1px solid #ddd; padding-bottom: 8px; }
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 20px 0; }
+        .form-group { display: flex; flex-direction: column; }
+        .form-group.full-width { grid-column: span 2; }
+        .form-group label { font-weight: bold; margin-bottom: 5px; color: #333; }
+        .form-group input, .form-group textarea { padding: 8px 12px; border: 2px solid #ddd; border-radius: 4px; font-size: 14px; }
+        .form-group input:focus, .form-group textarea:focus { border-color: #007acc; outline: none; box-shadow: 0 0 5px rgba(0,122,204,0.3); }
+        .form-group textarea { min-height: 60px; resize: vertical; }
+        .tag-input { background: #f8f9fa; }
+        .examples-section { background: #f8f9fa; padding: 20px; border-radius: 8px; }
+        .example-item { background: white; border: 1px solid #ddd; border-radius: 4px; padding: 15px; margin: 10px 0; }
+        .example-grid { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 10px; align-items: end; }
+        .remove-example { background: #dc3545; color: white; border: none; padding: 8px 12px; border-radius: 4px; cursor: pointer; }
+        .remove-example:hover { background: #c82333; }
+        .add-example { background: #28a745; color: white; border: none; padding: 10px 16px; border-radius: 4px; cursor: pointer; margin-top: 10px; }
+        .add-example:hover { background: #218838; }
+        .form-actions { display: flex; justify-content: space-between; align-items: center; padding-top: 30px; border-top: 2px solid #ddd; margin-top: 30px; }
+        .actions-left { display: flex; gap: 10px; }
+        .actions-right { display: flex; gap: 10px; }
+        .button { background: #007acc; color: white; padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; text-decoration: none; display: inline-block; font-size: 14px; }
+        .button:hover { background: #005c99; }
+        .button.save { background: #28a745; }
+        .button.save:hover { background: #218838; }
+        .button.cancel { background: #6c757d; }
+        .button.cancel:hover { background: #545b62; }
+        .button.delete { background: #dc3545; }
+        .button.delete:hover { background: #c82333; }
+        .notification { padding: 10px 15px; margin: 10px 0; border-radius: 4px; display: none; position: fixed; top: 20px; right: 20px; z-index: 1000; box-shadow: 0 2px 10px rgba(0,0,0,0.2); }
+        .notification.success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .notification.error { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+        .notification.info { background: #d1ecf1; color: #0c5460; border: 1px solid #bee5eb; }
+        .meta-info { background: #f8f9fa; padding: 15px; border-radius: 4px; margin: 20px 0; font-size: 12px; color: #666; }
+        .meta-info .label { font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="breadcrumb">
+            <a href="/admin">🏠 Admin Panel</a>
+            <span>→</span>
+            <span>Edit Kanji</span>
+        </div>
+
+        <h1>✏️ Edit Kanji</h1>
+        
+        <div class="kanji-display">{{ kanji.kanji }}</div>
+        
+        <div class="meta-info">
+            <div><span class="label">ID:</span> {{ kanji.id }}</div>
+            <div><span class="label">Created:</span> {{ kanji.created_at }}</div>
+            <div><span class="label">Updated:</span> {{ kanji.updated_at }}</div>
+        </div>
+
+        <form id="kanjiEditForm">
+            <input type="hidden" id="kanji_id" value="{{ kanji.id }}">
+            
+            <div class="form-section">
+                <h3>🎌 Basic Information</h3>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="kanji_char">Kanji Character:</label>
+                        <input type="text" id="kanji_char" name="kanji_char" value="{{ kanji.kanji }}" maxlength="1" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="level">JLPT Level:</label>
+                        <select id="level" name="level" required>
+                            <option value="N5" {% if kanji.level == "N5" %}selected{% endif %}>N5</option>
+                            <option value="N4" {% if kanji.level == "N4" %}selected{% endif %}>N4</option>
+                            <option value="N3" {% if kanji.level == "N3" %}selected{% endif %}>N3</option>
+                            <option value="N2" {% if kanji.level == "N2" %}selected{% endif %}>N2</option>
+                            <option value="N1" {% if kanji.level == "N1" %}selected{% endif %}>N1</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group full-width">
+                        <label for="meanings_ru">Meanings (Russian):</label>
+                        <textarea id="meanings_ru" name="meanings_ru" placeholder="Enter meanings separated by commas" class="tag-input">{{ kanji.meanings_ru }}</textarea>
+                        <small>Separate multiple meanings with commas</small>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-section">
+                <h3>📖 Readings</h3>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="on_readings">On Readings (音読み):</label>
+                        <textarea id="on_readings" name="on_readings" placeholder="Enter readings separated by commas" class="tag-input">{{ kanji.on_readings }}</textarea>
+                        <small>Separate multiple readings with commas</small>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="kun_readings">Kun Readings (訓読み):</label>
+                        <textarea id="kun_readings" name="kun_readings" placeholder="Enter readings separated by commas" class="tag-input">{{ kanji.kun_readings }}</textarea>
+                        <small>Separate multiple readings with commas</small>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-section">
+                <h3>📝 Examples</h3>
+                <div class="examples-section">
+                    <div id="examples-container">
+                        {% for example in examples %}
+                        <div class="example-item" data-example-id="{{ example.id }}">
+                            <div class="example-grid">
+                                <div class="form-group">
+                                    <label>Japanese:</label>
+                                    <input type="text" name="example_jp" value="{{ example.jp }}" placeholder="Japanese text">
+                                </div>
+                                <div class="form-group">
+                                    <label>Kana:</label>
+                                    <input type="text" name="example_kana" value="{{ example.kana }}" placeholder="Kana reading">
+                                </div>
+                                <div class="form-group">
+                                    <label>Russian:</label>
+                                    <input type="text" name="example_ru" value="{{ example.ru }}" placeholder="Russian translation">
+                                </div>
+                                <div class="form-group">
+                                    <button type="button" class="remove-example" onclick="removeExample(this)">🗑️</button>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    
+                    <button type="button" class="add-example" onclick="addExample()">➕ Add Example</button>
+                </div>
+            </div>
+
+            <div class="form-actions">
+                <div class="actions-left">
+                    <button type="button" class="button delete" onclick="deleteKanji()">🗑️ Delete Kanji</button>
+                </div>
+                <div class="actions-right">
+                    <a href="/admin" class="button cancel">❌ Cancel</a>
+                    <button type="submit" class="button save">💾 Save Changes</button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <div id="notification" class="notification"></div>
+
+    <script>
+        let exampleCounter = {{ examples.len() }};
+
+        document.getElementById('kanjiEditForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            await saveKanji();
+        });
+
+        async function saveKanji() {
+            const formData = collectFormData();
+            
+            try {
+                showNotification('Saving kanji...', 'info');
+                
+                const response = await fetch('/api/kanji/' + formData.id, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(formData)
+                });
+                
+                const result = await response.json();
+                
+                if (response.ok) {
+                    showNotification('✅ Kanji saved successfully!', 'success');
+                    setTimeout(() => {
+                        window.location.href = '/admin';
+                    }, 1500);
+                } else {
+                    showNotification('❌ Error: ' + (result.error || 'Failed to save kanji'), 'error');
+                }
+            } catch (error) {
+                showNotification('❌ Network error: ' + error.message, 'error');
+            }
+        }
+
+        async function deleteKanji() {
+            if (!confirm('Are you sure you want to delete this kanji? This action cannot be undone.')) {
+                return;
+            }
+            
+            const kanjiId = document.getElementById('kanji_id').value;
+            
+            try {
+                showNotification('Deleting kanji...', 'info');
+                
+                const response = await fetch('/api/kanji/' + kanjiId, {
+                    method: 'DELETE'
+                });
+                
+                const result = await response.json();
+                
+                if (response.ok) {
+                    showNotification('✅ Kanji deleted successfully!', 'success');
+                    setTimeout(() => {
+                        window.location.href = '/admin';
+                    }, 1500);
+                } else {
+                    showNotification('❌ Error: ' + (result.error || 'Failed to delete kanji'), 'error');
+                }
+            } catch (error) {
+                showNotification('❌ Network error: ' + error.message, 'error');
+            }
+        }
+
+        function addExample() {
+            const container = document.getElementById('examples-container');
+            const exampleDiv = document.createElement('div');
+            exampleDiv.className = 'example-item';
+            exampleDiv.innerHTML = `
+                <div class="example-grid">
+                    <div class="form-group">
+                        <label>Japanese:</label>
+                        <input type="text" name="example_jp" placeholder="Japanese text">
+                    </div>
+                    <div class="form-group">
+                        <label>Kana:</label>
+                        <input type="text" name="example_kana" placeholder="Kana reading">
+                    </div>
+                    <div class="form-group">
+                        <label>Russian:</label>
+                        <input type="text" name="example_ru" placeholder="Russian translation">
+                    </div>
+                    <div class="form-group">
+                        <button type="button" class="remove-example" onclick="removeExample(this)">🗑️</button>
+                    </div>
+                </div>
+            `;
+            container.appendChild(exampleDiv);
+        }
+
+        function removeExample(button) {
+            const exampleItem = button.closest('.example-item');
+            exampleItem.remove();
+        }
+
+        function collectFormData() {
+            const examples = [];
+            document.querySelectorAll('.example-item').forEach(item => {
+                const jp = item.querySelector('input[name="example_jp"]').value.trim();
+                const kana = item.querySelector('input[name="example_kana"]').value.trim();
+                const ru = item.querySelector('input[name="example_ru"]').value.trim();
+                
+                if (jp || kana || ru) {
+                    const exampleId = item.dataset.exampleId || null;
+                    examples.push({
+                        id: exampleId ? parseInt(exampleId) : null,
+                        jp: jp,
+                        kana: kana,
+                        ru: ru
+                    });
+                }
+            });
+
+            return {
+                id: parseInt(document.getElementById('kanji_id').value),
+                kanji: document.getElementById('kanji_char').value.trim(),
+                level: document.getElementById('level').value,
+                meanings_ru: document.getElementById('meanings_ru').value.split(',').map(s => s.trim()).filter(s => s),
+                on_readings: document.getElementById('on_readings').value.split(',').map(s => s.trim()).filter(s => s),
+                kun_readings: document.getElementById('kun_readings').value.split(',').map(s => s.trim()).filter(s => s),
+                examples: examples
+            };
+        }
+
+        function showNotification(message, type) {
+            const notification = document.getElementById('notification');
+            notification.textContent = message;
+            notification.className = 'notification ' + type;
+            notification.style.display = 'block';
+            
+            if (type !== 'info') {
+                setTimeout(() => {
+                    notification.style.display = 'none';
+                }, 5000);
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+[package]
+name = "kanjai"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+# Async runtime
+tokio = { version = "1.38", features = ["full"] }
+
+# ORM and database
+sea-orm = { version = "1.0", features = ["sqlx-postgres", "runtime-tokio-rustls", "macros"] }
+sea-orm-migration = "1.0"
+
+# HTTP client
+reqwest = { version = "0.12", features = ["json"] }
+
+# Serialization
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+# Configuration
+dotenvy = "0.15"
+
+# Error handling
+anyhow = "1.0"
+thiserror = "1.0"
+
+# Logging
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+# Task scheduling
+tokio-cron-scheduler = "0.13"
+
+# Date and time
+chrono = { version = "0.4", features = ["serde"] }
+
+# Async trait
+async-trait = "0.1"
+
+# Arc<RwLock> for runtime config
+arc-swap = "1.7"
+
+# UUID for task tracking
+uuid = { version = "1.0", features = ["v4"] }
+
+# Random number generation
+rand = "0.8"
+
+# Web server
+axum = { version = "0.7", features = ["macros"] }
+tower = "0.4"
+tower-http = { version = "0.6", features = ["cors", "fs"] }
+askama = "0.12"
+askama_axum = "0.4"
+
+# Local migration dependency
+migration = { path = "./migration" }
+
+[[bin]]
+name = "kanjai"
+path = "src/main.rs"
