@@ -2,12 +2,16 @@ use anyhow::Result;
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
+use std::sync::RwLock;
+use std::collections::HashMap;
 
 #[derive(Debug, Serialize)]
 pub struct OllamaRequest {
     pub model: String,
     pub prompt: String,
     pub stream: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub context: Option<Vec<i32>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -19,6 +23,8 @@ pub struct OllamaResponse {
     pub response: String,
     #[allow(dead_code)]
     pub done: bool,
+    #[serde(default)]
+    pub context: Option<Vec<i32>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -40,6 +46,7 @@ pub struct KanjiResponse {
 
 pub struct ApiClient {
     client: Client,
+    context_cache: RwLock<HashMap<String, (Vec<i32>, std::time::Instant)>>,
 }
 
 impl ApiClient {
@@ -49,7 +56,10 @@ impl ApiClient {
             .connect_timeout(Duration::from_secs(30)) // Отдельный таймаут для подключения
             .build()?;
         
-        Ok(Self { client })
+        Ok(Self { 
+            client,
+            context_cache: RwLock::new(HashMap::new()),
+        })
     }
 
     pub async fn fetch_kanji(
@@ -65,17 +75,27 @@ impl ApiClient {
             format!("{},avoid:{{{}}}", level, avoid_kanji.join(","))
         };
 
+        // Try to get cached context for this model
+        let cached_context = self.get_cached_context(model_name);
+        
         let request = OllamaRequest {
             model: model_name.to_string(),
             prompt: prompt.clone(),
             stream: false,
+            context: cached_context,
         };
 
         tracing::info!("=== Preparing Ollama API request ===");
         tracing::info!("Endpoint: {}/api/generate", ollama_endpoint);
         tracing::info!("Model: {}", model_name);
         tracing::info!("Prompt: {}", prompt);
-        tracing::info!("Request body: {}", serde_json::to_string_pretty(&request).unwrap_or_else(|_| "Failed to serialize".to_string()));
+        if request.context.is_some() {
+            tracing::info!("Using cached context (size: {} tokens)", request.context.as_ref().unwrap().len());
+        } else {
+            tracing::info!("No cached context available, sending fresh request");
+        }
+        // Don't log full request body as context can be very large
+        tracing::debug!("Request contains {} fields", if request.context.is_some() { "prompt, model, stream, context" } else { "prompt, model, stream" });
         
         let endpoint = format!("{}/api/generate", ollama_endpoint);
         
@@ -114,10 +134,30 @@ impl ApiClient {
         }
 
         tracing::debug!("Reading response body...");
-        let ollama_response: OllamaResponse = response.json().await?;
+        let response_text = response.text().await?;
+        tracing::info!("Got response from Ollama, length: {} chars", response_text.len());
+        // Don't log full response as it contains large context array
+        tracing::debug!("Parsing response...");
         
-        tracing::info!("Raw Ollama response length: {} chars", ollama_response.response.len());
-        tracing::debug!("Raw Ollama response: {}", ollama_response.response);
+        let ollama_response: OllamaResponse = serde_json::from_str(&response_text)
+            .map_err(|e| {
+                tracing::error!("Failed to parse Ollama response. Error: {}", e);
+                // Only log first 500 chars to avoid huge context dumps
+                tracing::error!("Response preview (first 500 chars): {}", &response_text.chars().take(500).collect::<String>());
+                anyhow::anyhow!("Failed to parse Ollama response: {}", e)
+            })?;
+        
+        tracing::info!("Successfully parsed OllamaResponse");
+        tracing::info!("Response field length: {} chars", ollama_response.response.len());
+        tracing::debug!("Response field content: {}", ollama_response.response);
+        
+        // Cache the context if present
+        if let Some(context) = &ollama_response.context {
+            self.cache_context(model_name, context.clone());
+            tracing::info!("Cached context for model {} (size: {} tokens)", model_name, context.len());
+        } else {
+            tracing::info!("No context in response to cache");
+        }
         
         // Parse JSON from Ollama response
         tracing::debug!("Parsing JSON from Ollama response...");
@@ -136,5 +176,38 @@ impl ApiClient {
         tracing::info!("Examples count: {}", kanji_response.examples.len());
         
         Ok(kanji_response)
+    }
+    
+    fn get_cached_context(&self, model_name: &str) -> Option<Vec<i32>> {
+        const CONTEXT_TTL_SECS: u64 = 300; // 5 minutes TTL
+        
+        let cache = self.context_cache.read().ok()?;
+        if let Some((context, timestamp)) = cache.get(model_name) {
+            if timestamp.elapsed().as_secs() < CONTEXT_TTL_SECS {
+                tracing::debug!("Using cached context for model {} (age: {:?})", model_name, timestamp.elapsed());
+                return Some(context.clone());
+            }
+        }
+        None
+    }
+    
+    fn cache_context(&self, model_name: &str, context: Vec<i32>) {
+        if let Ok(mut cache) = self.context_cache.write() {
+            cache.insert(model_name.to_string(), (context, std::time::Instant::now()));
+            
+            // Clean up old entries
+            const MAX_CACHE_SIZE: usize = 10;
+            if cache.len() > MAX_CACHE_SIZE {
+                let mut entries: Vec<_> = cache.iter()
+                    .map(|(k, (_, t))| (k.clone(), *t))
+                    .collect();
+                entries.sort_by_key(|(_, t)| *t);
+                
+                // Remove oldest entries
+                for (key, _) in entries.iter().take(cache.len() - MAX_CACHE_SIZE) {
+                    cache.remove(key);
+                }
+            }
+        }
     }
 }

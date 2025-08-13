@@ -15,6 +15,7 @@ use infrastructure::{
 use migration::{Migrator, MigratorTrait};
 use sea_orm::DatabaseConnection;
 use std::sync::Arc;
+use tokio::sync::Mutex;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 #[tokio::main]
@@ -40,14 +41,34 @@ async fn main() -> Result<()> {
 
     let scheduler = Arc::new(TaskScheduler::new(config.clone()).await?);
     
+    // Create a shared flag for task execution
+    let task_running = Arc::new(Mutex::new(false));
+    
     // Execute initial kanji fetch immediately
     tracing::info!("Executing initial kanji fetch on startup...");
     let initial_service = kanji_service.clone();
+    let initial_task_running = task_running.clone();
     tokio::spawn(async move {
         let task_id = uuid::Uuid::new_v4();
         tracing::info!("🚀 Initial startup task triggered! Task ID: {}", task_id);
         
-        match initial_service.fetch_and_store_kanji().await {
+        // Try to acquire the lock
+        let mut is_running = initial_task_running.lock().await;
+        if *is_running {
+            tracing::warn!("⏳ Initial task {} skipped - another task is running", task_id);
+            return;
+        }
+        *is_running = true;
+        drop(is_running);
+        
+        let result = initial_service.fetch_and_store_kanji().await;
+        
+        // Clear the running flag
+        let mut is_running = initial_task_running.lock().await;
+        *is_running = false;
+        drop(is_running);
+        
+        match result {
             Ok(kanji) => {
                 tracing::info!("✅ Initial task {} completed successfully: {}", task_id, kanji.kanji);
             }
@@ -58,7 +79,7 @@ async fn main() -> Result<()> {
         }
     });
     
-    setup_scheduled_tasks(&scheduler, &kanji_service).await?;
+    setup_scheduled_tasks(&scheduler, &kanji_service, task_running).await?;
     
     scheduler.start().await?;
 
@@ -133,20 +154,40 @@ fn create_repositories(
 async fn setup_scheduled_tasks(
     scheduler: &TaskScheduler,
     kanji_service: &Arc<KanjiService>,
+    task_running: Arc<Mutex<bool>>,
 ) -> Result<()> {
     let service = kanji_service.clone();
     
     scheduler
         .add_kanji_fetch_job(move || {
             let service = service.clone();
+            let task_running = task_running.clone();
             let task_id = uuid::Uuid::new_v4();
             tracing::info!("🚀 Scheduled task triggered! Task ID: {}", task_id);
             
             tokio::spawn(async move {
+                // Try to acquire the lock
+                let mut is_running = task_running.lock().await;
+                if *is_running {
+                    tracing::warn!("⏳ Task {} skipped - previous task still running", task_id);
+                    return;
+                }
+                
+                // Set the flag to indicate task is running
+                *is_running = true;
+                drop(is_running); // Release the lock early
+                
                 tracing::info!("📋 Task {} starting execution", task_id);
                 let start_time = std::time::Instant::now();
                 
-                match service.fetch_and_store_kanji().await {
+                let result = service.fetch_and_store_kanji().await;
+                
+                // Clear the running flag
+                let mut is_running = task_running.lock().await;
+                *is_running = false;
+                drop(is_running);
+                
+                match result {
                     Ok(kanji) => {
                         let duration = start_time.elapsed();
                         tracing::info!("✅ Task {} completed successfully in {:?}: {}", task_id, duration, kanji.kanji);

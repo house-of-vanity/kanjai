@@ -62,7 +62,8 @@ impl KanjiService {
         }
 
         // Call API to get new kanji
-        let api_response = self
+        tracing::info!("Calling Ollama API...");
+        let api_response = match self
             .api_client
             .fetch_kanji(
                 &self.config.ollama_endpoint(),
@@ -70,7 +71,16 @@ impl KanjiService {
                 &level,
                 &existing_kanji
             )
-            .await?;
+            .await {
+                Ok(response) => {
+                    tracing::info!("API call succeeded");
+                    response
+                },
+                Err(e) => {
+                    tracing::error!("API call failed: {}", e);
+                    return Err(e);
+                }
+            };
 
         let elapsed = start_time.elapsed();
         tracing::info!("API call completed in {:?}", elapsed);
