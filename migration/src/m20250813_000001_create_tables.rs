@@ -105,10 +105,98 @@ impl MigrationTrait for Migration {
             )
             .await?;
 
+        // Create operation_logs table
+        manager
+            .create_table(
+                Table::create()
+                    .table(OperationLog::Table)
+                    .if_not_exists()
+                    .col(
+                        ColumnDef::new(OperationLog::Id)
+                            .integer()
+                            .not_null()
+                            .auto_increment()
+                            .primary_key(),
+                    )
+                    .col(
+                        ColumnDef::new(OperationLog::KanjiId)
+                            .integer()
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(OperationLog::OperationType)
+                            .string()
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(OperationLog::Description)
+                            .text()
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(OperationLog::Metadata)
+                            .text()
+                            .null(),
+                    )
+                    .col(
+                        ColumnDef::new(OperationLog::CreatedAt)
+                            .timestamp_with_time_zone()
+                            .not_null()
+                            .default(Expr::current_timestamp()),
+                    )
+                    .foreign_key(
+                        ForeignKey::create()
+                            .name("fk_operation_log_kanji_id")
+                            .from(OperationLog::Table, OperationLog::KanjiId)
+                            .to(Kanji::Table, Kanji::Id)
+                            .on_delete(ForeignKeyAction::Cascade)
+                            .on_update(ForeignKeyAction::Cascade),
+                    )
+                    .to_owned(),
+            )
+            .await?;
+
+        // Create indexes for operation_logs
+        manager
+            .create_index(
+                Index::create()
+                    .if_not_exists()
+                    .name("idx_operation_log_kanji_id")
+                    .table(OperationLog::Table)
+                    .col(OperationLog::KanjiId)
+                    .to_owned(),
+            )
+            .await?;
+
+        manager
+            .create_index(
+                Index::create()
+                    .if_not_exists()
+                    .name("idx_operation_log_operation_type")
+                    .table(OperationLog::Table)
+                    .col(OperationLog::OperationType)
+                    .to_owned(),
+            )
+            .await?;
+
+        manager
+            .create_index(
+                Index::create()
+                    .if_not_exists()
+                    .name("idx_operation_log_created_at")
+                    .table(OperationLog::Table)
+                    .col(OperationLog::CreatedAt)
+                    .to_owned(),
+            )
+            .await?;
+
         Ok(())
     }
 
     async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+        manager
+            .drop_table(Table::drop().table(OperationLog::Table).to_owned())
+            .await?;
         manager
             .drop_table(Table::drop().table(Example::Table).to_owned())
             .await?;
@@ -142,4 +230,15 @@ enum Example {
     Ru,
     CreatedAt,
     UpdatedAt,
+}
+
+#[derive(DeriveIden)]
+enum OperationLog {
+    Table,
+    Id,
+    KanjiId,
+    OperationType,
+    Description,
+    Metadata,
+    CreatedAt,
 }

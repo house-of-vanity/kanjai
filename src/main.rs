@@ -7,7 +7,7 @@ use anyhow::Result;
 use application::KanjiService;
 use config::ConfigManager;
 use infrastructure::{
-    db::{establish_connection, example_repository_impl::ExampleRepositoryImpl, kanji_repository_impl::KanjiRepositoryImpl},
+    db::{establish_connection, example_repository_impl::ExampleRepositoryImpl, kanji_repository_impl::KanjiRepositoryImpl, operation_log_repository_impl::OperationLogRepositoryImpl},
     http::ApiClient,
     scheduler::TaskScheduler,
     web::{app_state::AppState, server},
@@ -33,6 +33,7 @@ async fn main() -> Result<()> {
     let kanji_service = Arc::new(KanjiService::new(
         repositories.0.clone(),
         repositories.1.clone(),
+        repositories.2.clone(),
         api_client,
         config.clone(),
     ));
@@ -65,6 +66,7 @@ async fn main() -> Result<()> {
     let app_state = AppState::new(
         repositories.0.clone(),
         repositories.1.clone(),
+        repositories.2.clone(),
         config.clone(),
         scheduler.clone(),
     );
@@ -120,10 +122,12 @@ fn create_repositories(
 ) -> (
     Arc<dyn domain::repositories::KanjiRepository>,
     Arc<dyn domain::repositories::ExampleRepository>,
+    Arc<dyn domain::repositories::OperationLogRepository>,
 ) {
     let kanji_repo = Arc::new(KanjiRepositoryImpl::new(db.clone()));
-    let example_repo = Arc::new(ExampleRepositoryImpl::new(db));
-    (kanji_repo, example_repo)
+    let example_repo = Arc::new(ExampleRepositoryImpl::new(db.clone()));
+    let operation_log_repo = Arc::new(OperationLogRepositoryImpl::new(db));
+    (kanji_repo, example_repo, operation_log_repo)
 }
 
 async fn setup_scheduled_tasks(

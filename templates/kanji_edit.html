@@ -47,6 +47,17 @@
         .notification.info { background: #d1ecf1; color: #0c5460; border: 1px solid #bee5eb; }
         .meta-info { background: #f8f9fa; padding: 15px; border-radius: 4px; margin: 20px 0; font-size: 12px; color: #666; }
         .meta-info .label { font-weight: bold; }
+        .logs-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        .logs-table th, .logs-table td { padding: 8px 12px; text-align: left; border-bottom: 1px solid #ddd; }
+        .logs-table th { background: #f8f9fa; font-weight: bold; color: #555; }
+        .logs-table tr:hover { background: #f8f9fa; }
+        .operation-type { padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: bold; text-transform: uppercase; }
+        .operation-type.kanji_created { background: #d4edda; color: #155724; }
+        .operation-type.kanji_updated { background: #fff3cd; color: #856404; }
+        .operation-type.kanji_deleted { background: #f8d7da; color: #721c24; }
+        .operation-type.examples_updated { background: #d1ecf1; color: #0c5460; }
+        .operation-type.api_fetch { background: #e2e3e5; color: #383d41; }
+        .logs-empty { text-align: center; color: #666; font-style: italic; padding: 20px; }
     </style>
 </head>
 <body>
@@ -143,6 +154,34 @@
                     
                     <button type="button" class="add-example" onclick="addExample()">➕ Add Example</button>
                 </div>
+            </div>
+
+            <div class="form-section">
+                <h3>📋 Operation Logs</h3>
+                {% if operation_logs.len() > 0 %}
+                <table class="logs-table">
+                    <thead>
+                        <tr>
+                            <th>Operation</th>
+                            <th>Description</th>
+                            <th>Date & Time</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for log in operation_logs %}
+                        <tr>
+                            <td>
+                                <span class="operation-type {{ log.operation_type }}">{{ log.operation_type }}</span>
+                            </td>
+                            <td>{{ log.description }}</td>
+                            <td>{{ log.created_at }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <div class="logs-empty">No operation logs available for this kanji.</div>
+                {% endif %}
             </div>
 
             <div class="form-actions">

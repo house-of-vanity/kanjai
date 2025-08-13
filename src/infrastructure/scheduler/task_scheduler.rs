@@ -20,6 +20,7 @@ impl TaskScheduler {
         Ok(())
     }
 
+    #[allow(dead_code)]
     pub async fn stop(&mut self) -> Result<()> {
         self.scheduler.shutdown().await?;
         tracing::info!("Task scheduler stopped");

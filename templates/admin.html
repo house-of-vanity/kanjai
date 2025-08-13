@@ -46,6 +46,24 @@
         .notification.error { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
         .edit-button { background: #17a2b8; padding: 6px 12px; font-size: 12px; }
         .edit-button:hover { background: #138496; }
+        .pagination { display: flex; justify-content: center; align-items: center; margin: 20px 0; gap: 10px; }
+        .pagination a { color: #007acc; text-decoration: none; padding: 8px 12px; border: 1px solid #ddd; border-radius: 4px; }
+        .pagination a:hover { background: #f0f0f0; }
+        .pagination .current { background: #007acc; color: white; padding: 8px 12px; border-radius: 4px; }
+        .pagination .disabled { color: #999; padding: 8px 12px; }
+        .logs-section { margin: 30px 0; }
+        .logs-table { width: 100%; border-collapse: collapse; margin: 20px 0; }
+        .logs-table th, .logs-table td { border: 1px solid #ddd; padding: 8px 12px; text-align: left; }
+        .logs-table th { background: #6c757d; color: white; }
+        .logs-table tr:nth-child(even) { background: #f9f9f9; }
+        .operation-badge { padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: bold; text-transform: uppercase; }
+        .operation-badge.kanji_created { background: #d4edda; color: #155724; }
+        .operation-badge.kanji_updated { background: #fff3cd; color: #856404; }
+        .operation-badge.kanji_deleted { background: #f8d7da; color: #721c24; }
+        .operation-badge.examples_updated { background: #d1ecf1; color: #0c5460; }
+        .operation-badge.api_fetch { background: #e2e3e5; color: #383d41; }
+        .kanji-link { text-decoration: none; color: #007acc; font-size: 20px; font-weight: bold; }
+        .kanji-link:hover { text-decoration: underline; }
     </style>
 </head>
 <body>
@@ -64,6 +82,38 @@
                 <div class="config-label">Last Update:</div>
                 <div class="config-value">{{ last_update }}</div>
             </div>
+        </div>
+
+        <div class="logs-section">
+            <h2>📋 Recent Operations</h2>
+            {% if recent_logs.len() > 0 %}
+                <table class="logs-table">
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th>Kanji</th>
+                            <th>Operation</th>
+                            <th>Description</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for log in recent_logs %}
+                        <tr>
+                            <td>{{ log.created_at }}</td>
+                            <td>
+                                <a href="/admin/kanji/edit/{{ log.kanji_id }}" class="kanji-link">{{ log.kanji_char }}</a>
+                            </td>
+                            <td>
+                                <span class="operation-badge {{ log.operation_type }}">{{ log.operation_type }}</span>
+                            </td>
+                            <td>{{ log.description }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% else %}
+                <p style="color: #666; text-align: center; padding: 20px;">No operation logs available yet.</p>
+            {% endif %}
         </div>
 
         <div class="config-section">
@@ -154,6 +204,37 @@
                         {% endfor %}
                     </tbody>
                 </table>
+                
+                {% if total_pages > 1 %}
+                <div class="pagination">
+                    {% if current_page > 1 %}
+                        <a href="/admin?page=1">« First</a>
+                        <a href="/admin?page={{ current_page - 1 }}">‹ Previous</a>
+                    {% else %}
+                        <span class="disabled">« First</span>
+                        <span class="disabled">‹ Previous</span>
+                    {% endif %}
+                    
+                    {% for page in 1..=total_pages %}
+                        {% if page == current_page %}
+                            <span class="current">{{ page }}</span>
+                        {% else %}
+                            <a href="/admin?page={{ page }}">{{ page }}</a>
+                        {% endif %}
+                    {% endfor %}
+                    
+                    {% if current_page < total_pages %}
+                        <a href="/admin?page={{ current_page + 1 }}">Next ›</a>
+                        <a href="/admin?page={{ total_pages }}">Last »</a>
+                    {% else %}
+                        <span class="disabled">Next ›</span>
+                        <span class="disabled">Last »</span>
+                    {% endif %}
+                </div>
+                <p style="text-align: center; color: #666; margin-top: 10px;">
+                    Showing {{ (current_page - 1) * per_page + 1 }}-{% if current_page * per_page > total_kanji %}{{ total_kanji }}{% else %}{{ current_page * per_page }}{% endif %} of {{ total_kanji }} kanji
+                </p>
+                {% endif %}
             {% endif %}
         </div>
     </div>

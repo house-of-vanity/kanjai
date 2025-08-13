@@ -1,7 +1,7 @@
 use crate::config::ConfigManager;
 use crate::domain::{
-    entities::{Kanji, Example},
-    repositories::{KanjiRepository, ExampleRepository},
+    entities::{Kanji, Example, OperationLog},
+    repositories::{KanjiRepository, ExampleRepository, OperationLogRepository},
 };
 use crate::infrastructure::http::{ApiClient, api_client::KanjiResponse};
 use anyhow::Result;
@@ -12,6 +12,7 @@ use rand::Rng;
 pub struct KanjiService {
     kanji_repo: Arc<dyn KanjiRepository>,
     example_repo: Arc<dyn ExampleRepository>,
+    operation_log_repo: Arc<dyn OperationLogRepository>,
     api_client: Arc<ApiClient>,
     config: Arc<ConfigManager>,
 }
@@ -20,12 +21,14 @@ impl KanjiService {
     pub fn new(
         kanji_repo: Arc<dyn KanjiRepository>,
         example_repo: Arc<dyn ExampleRepository>,
+        operation_log_repo: Arc<dyn OperationLogRepository>,
         api_client: Arc<ApiClient>,
         config: Arc<ConfigManager>,
     ) -> Self {
         Self {
             kanji_repo,
             example_repo,
+            operation_log_repo,
             api_client,
             config,
         }
@@ -45,8 +48,9 @@ impl KanjiService {
         let existing_kanji = self.kanji_repo.list_all_kanji_chars().await?;
         
         tracing::info!(
-            "Found {} existing kanji in database, using all as avoid list",
-            existing_kanji.len()
+            "Found {} existing kanji in database, using all as avoid list: {:?}",
+            existing_kanji.len(),
+            existing_kanji
         );
         
         if existing_kanji.len() <= 20 {
@@ -81,6 +85,12 @@ impl KanjiService {
             kanji.kanji, kanji.level, kanji.meanings_ru, examples.len()
         );
 
+        // Check if kanji already exists before saving
+        if self.kanji_repo.exists(&kanji.kanji).await? {
+            tracing::warn!("Kanji '{}' already exists in database, skipping...", kanji.kanji);
+            return Err(anyhow::anyhow!("Kanji '{}' already exists", kanji.kanji));
+        }
+
         // Save to database
         tracing::debug!("Saving kanji to database...");
         let saved_kanji = self.kanji_repo.save(&kanji).await?;
@@ -97,6 +107,12 @@ impl KanjiService {
 
         tracing::debug!("Saving {} examples to database...", examples_with_kanji_id.len());
         self.example_repo.save_many(&examples_with_kanji_id).await?;
+
+        // Create operation log for API fetch
+        let operation_log = OperationLog::api_fetch(saved_kanji.id, &saved_kanji.kanji, "Ollama API");
+        if let Err(e) = self.operation_log_repo.save(&operation_log).await {
+            tracing::warn!("Failed to save operation log: {}", e);
+        }
 
         tracing::info!("=== Successfully stored kanji: {} with {} examples ===", 
                       saved_kanji.kanji, examples_with_kanji_id.len());

@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kanjai - Kanji Learning</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #333;
+            padding: 20px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 800px;
+            text-align: center;
+        }
+
+        .header {
+            margin-bottom: 40px;
+            color: white;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            font-weight: 300;
+            letter-spacing: 2px;
+        }
+
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+            font-weight: 300;
+        }
+
+        .level-selector {
+            margin-bottom: 40px;
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .level-btn {
+            background: rgba(255, 255, 255, 0.2);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            color: white;
+            padding: 12px 24px;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 1rem;
+            font-weight: 500;
+            backdrop-filter: blur(10px);
+        }
+
+        .level-btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+            border-color: rgba(255, 255, 255, 0.5);
+            transform: translateY(-2px);
+        }
+
+        .level-btn.active {
+            background: rgba(255, 255, 255, 0.9);
+            color: #667eea;
+            border-color: white;
+        }
+
+        .card-container {
+            perspective: 1000px;
+            margin: 40px auto;
+            width: 480px;
+            height: 480px;
+        }
+
+        .kanji-card {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transform-style: preserve-3d;
+            transition: transform 0.1s ease-in-out;
+            cursor: pointer;
+        }
+
+        .kanji-card.flipped {
+            transform: rotateY(180deg);
+        }
+
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+        }
+
+        .card-front {
+            background: linear-gradient(45deg, #ffffff, #f8f9fa);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .card-back {
+            background: linear-gradient(45deg, #f8f9fa, #ffffff);
+            transform: rotateY(180deg);
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        .kanji-character {
+            font-size: 8rem;
+            font-weight: 300;
+            color: #333;
+            margin-bottom: 20px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.1);
+            font-family: 'Hiragino Sans', 'Yu Gothic', 'Meiryo', sans-serif;
+        }
+
+        .level-badge {
+            background: #667eea;
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            font-weight: 500;
+            margin-bottom: 10px;
+        }
+
+        .click-hint {
+            color: #666;
+            font-size: 0.9rem;
+            margin-top: 20px;
+            opacity: 0.7;
+        }
+
+        .card-content {
+            width: 100%;
+            text-align: left;
+        }
+
+        .card-content h2 {
+            color: #333;
+            margin-bottom: 15px;
+            text-align: center;
+            font-size: 2.2rem;
+            font-weight: 300;
+        }
+
+        .meanings {
+            margin-bottom: 15px;
+        }
+
+        .meanings-list {
+            font-size: 1.1rem;
+            color: #2c3e50;
+            font-weight: 600;
+            text-transform: capitalize;
+            line-height: 1.4;
+            text-align: center;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .readings {
+            margin-bottom: 15px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .reading-column {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .readings h3 {
+            color: #764ba2;
+            font-size: 0.85rem;
+            margin-bottom: 6px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-weight: 600;
+        }
+
+        .reading-group {
+            margin-bottom: 8px;
+        }
+
+        .reading-group span {
+            display: inline-block;
+            background: rgba(118, 75, 162, 0.1);
+            padding: 4px 8px;
+            border-radius: 12px;
+            margin: 1px 2px 1px 0;
+            font-size: 0.8rem;
+            font-family: monospace;
+        }
+
+        .examples h3 {
+            color: #5a6c7d;
+            font-size: 0.85rem;
+            margin-bottom: 6px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-weight: 600;
+        }
+
+        .example {
+            background: rgba(90, 108, 125, 0.08);
+            padding: 8px 10px;
+            border-radius: 6px;
+            margin-bottom: 6px;
+            font-size: 0.8rem;
+            line-height: 1.3;
+        }
+
+        .example-jp {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 2px;
+        }
+
+        .example-kana {
+            color: #666;
+            font-style: italic;
+            margin-bottom: 2px;
+        }
+
+        .example-ru {
+            color: #555;
+        }
+
+        .controls {
+            margin-top: 40px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .control-btn {
+            background: rgba(255, 255, 255, 0.2);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            color: white;
+            padding: 15px 30px;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 1rem;
+            font-weight: 500;
+            backdrop-filter: blur(10px);
+        }
+
+        .control-btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+            border-color: rgba(255, 255, 255, 0.5);
+            transform: translateY(-2px);
+        }
+
+        .control-btn:disabled {
+            opacity: 0.7;
+            cursor: not-allowed;
+            transform: none;
+            background: rgba(255, 255, 255, 0.1);
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 0.7; }
+            50% { opacity: 0.4; }
+        }
+
+        .loading {
+            color: white;
+            font-size: 1.1rem;
+            margin-top: 20px;
+        }
+
+        .admin-link {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            color: rgba(255, 255, 255, 0.7);
+            text-decoration: none;
+            font-size: 0.9rem;
+            transition: all 0.3s ease;
+        }
+
+        .admin-link:hover {
+            color: white;
+            text-decoration: underline;
+        }
+
+        @media (max-width: 480px) {
+            .container {
+                padding: 10px;
+            }
+
+            .header h1 {
+                font-size: 2rem;
+            }
+
+            .card-container {
+                width: 280px;
+                height: 400px;
+            }
+
+            .kanji-character {
+                font-size: 6rem;
+            }
+
+            .level-selector {
+                gap: 8px;
+            }
+
+            .level-btn {
+                padding: 10px 20px;
+                font-size: 0.9rem;
+            }
+
+            .controls {
+                flex-direction: column;
+                align-items: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <a href="/admin" class="admin-link">⚙️ Admin Panel</a>
+    
+    <div class="container">
+        <div class="header">
+            <h1>漢字</h1>
+            <p>Learn Japanese Kanji</p>
+        </div>
+
+        <div class="level-selector">
+            <button class="level-btn active" data-level="all">All Levels</button>
+            <button class="level-btn" data-level="N5">N5</button>
+            <button class="level-btn" data-level="N4">N4</button>
+            <button class="level-btn" data-level="N3">N3</button>
+            <button class="level-btn" data-level="N2">N2</button>
+            <button class="level-btn" data-level="N1">N1</button>
+        </div>
+
+        <div class="card-container">
+            <div class="kanji-card" id="kanjiCard">
+                <div class="card-face card-front">
+                    <div class="level-badge" id="levelBadge">N5</div>
+                    <div class="kanji-character" id="kanjiCharacter">選</div>
+                    <div class="click-hint">Click to reveal details</div>
+                </div>
+                <div class="card-face card-back">
+                    <div class="card-content" id="cardContent">
+                        <h2 id="backKanji">選</h2>
+                        
+                        <div class="meanings">
+                            <div class="meanings-list" id="meaningsContent">Loading...</div>
+                        </div>
+                        
+                        <div class="readings">
+                            <div class="reading-column">
+                                <h3>On Readings</h3>
+                                <div class="reading-group" id="onReadings">Loading...</div>
+                            </div>
+                            <div class="reading-column">
+                                <h3>Kun Readings</h3>
+                                <div class="reading-group" id="kunReadings">Loading...</div>
+                            </div>
+                        </div>
+                        
+                        <div class="examples">
+                            <h3>Examples</h3>
+                            <div id="examplesContent">Loading...</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <button class="control-btn" id="nextBtn" onclick="loadRandomKanji()">Next Kanji</button>
+        </div>
+
+    </div>
+
+    <script>
+        let currentKanji = null;
+        let currentLevel = 'all';
+        let isFlipped = false;
+
+        // Level selector functionality
+        document.querySelectorAll('.level-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                document.querySelectorAll('.level-btn').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+                currentLevel = this.dataset.level;
+                loadRandomKanji();
+            });
+        });
+
+        // Card flip functionality
+        document.getElementById('kanjiCard').addEventListener('click', flipCard);
+
+        function flipCard() {
+            const card = document.getElementById('kanjiCard');
+            
+            if (isFlipped) {
+                card.classList.remove('flipped');
+                isFlipped = false;
+            } else {
+                card.classList.add('flipped');
+                isFlipped = true;
+            }
+        }
+
+        async function loadRandomKanji() {
+            const nextBtn = document.getElementById('nextBtn');
+            
+            try {
+                // Show loading state
+                nextBtn.disabled = true;
+                nextBtn.textContent = 'Loading...';
+                
+                // Reset card to front if flipped
+                if (isFlipped) {
+                    flipCard();
+                }
+                
+                // Build API URL
+                let apiUrl = '/api/random-kanji';
+                if (currentLevel !== 'all') {
+                    apiUrl += `?level=${currentLevel}`;
+                }
+                
+                const response = await fetch(apiUrl);
+                if (!response.ok) {
+                    throw new Error('Failed to fetch kanji');
+                }
+                
+                const kanji = await response.json();
+                currentKanji = kanji;
+                
+                // Update front of card
+                document.getElementById('levelBadge').textContent = kanji.level;
+                document.getElementById('kanjiCharacter').textContent = kanji.kanji;
+                
+                // Update back of card
+                document.getElementById('backKanji').textContent = kanji.kanji;
+                document.getElementById('meaningsContent').textContent = kanji.meanings_ru.join(', ');
+                
+                // Update readings
+                const onReadingsDiv = document.getElementById('onReadings');
+                onReadingsDiv.innerHTML = '';
+                kanji.on_readings.forEach(reading => {
+                    const span = document.createElement('span');
+                    span.textContent = reading;
+                    onReadingsDiv.appendChild(span);
+                });
+                
+                const kunReadingsDiv = document.getElementById('kunReadings');
+                kunReadingsDiv.innerHTML = '';
+                kanji.kun_readings.forEach(reading => {
+                    const span = document.createElement('span');
+                    span.textContent = reading;
+                    kunReadingsDiv.appendChild(span);
+                });
+                
+                // Update examples
+                const examplesDiv = document.getElementById('examplesContent');
+                examplesDiv.innerHTML = '';
+                
+                if (kanji.examples && kanji.examples.length > 0) {
+                    kanji.examples.forEach(example => {
+                        const exampleDiv = document.createElement('div');
+                        exampleDiv.className = 'example';
+                        exampleDiv.innerHTML = `
+                            <div class="example-jp">${example.jp}</div>
+                            <div class="example-kana">${example.kana}</div>
+                            <div class="example-ru">${example.ru}</div>
+                        `;
+                        examplesDiv.appendChild(exampleDiv);
+                    });
+                } else {
+                    examplesDiv.innerHTML = '<div class="example">No examples available</div>';
+                }
+                
+            } catch (error) {
+                console.error('Error loading kanji:', error);
+                document.getElementById('kanjiCharacter').textContent = '?';
+                document.getElementById('levelBadge').textContent = 'Error';
+            } finally {
+                // Hide loading state
+                nextBtn.disabled = false;
+                nextBtn.textContent = 'Next Kanji';
+            }
+        }
+
+        // Load initial kanji on page load
+        document.addEventListener('DOMContentLoaded', loadRandomKanji);
+    </script>
+</body>
+</html>
